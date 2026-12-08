@@ -11,10 +11,19 @@ section:
   - model: ms70cdr-2.10
     addr: 0xC00F2000
     data: "76322e3000000000"
+  # MS-50G 3.10: the same string, same place (RAM test region 1 on the MS-50G OS)
+  - model: ms50g-3.10
+    addr: 0xC00F2000
+    data: "76322e3000000000"
 write:
   # Boot screen: sprintf(buf, "v%s", version) -> format = our "v2.0" string.
   # mvk/mvkh .S2 0xC00E4914,b0 -> 0xC00F2000 (keeps the mvkh parallel bit)
   - model: ms70cdr-2.10
     addr: 0xC00CD7C0
     expect: "2a8a24006b076000"
+    data: "2a001000eb076000"
+  # MS-50G 3.10 boot screen: mvk/mvkh .S2 0xC00E4DB4,b0 -> 0xC00F2000 (as version-1.0.yaml)
+  - model: ms50g-3.10
+    addr: 0xC00CD960
+    expect: "2ada26006b076000"
     data: "2a001000eb076000"

@@ -33,7 +33,12 @@ BASE = ["version-2.0", "boot-logo", "midi-cc", "midi-clock", "midi-settings", "t
 PATCHES = BASE + ["looper", "mixer-m2", "diag", "dsp-limit", "fx-category", "pc-force-reload", "pc-show-name", "sysex-fx-slots", "identity-tag"]   # looper, then mixer-m2, then diag; m0-probe stays test-only
 # The MS-50G's own 3.10 OS (this fork): MIDI CC, clock, settings and tempo hold, as v1.1 had, plus main's fixes,
 # CC 80-82 and the identity tag. Built from Zoom's MS-50G 3.10 updater, never the MS-70CDR's.
-PATCHES_MS50G = ["midi-cc", "midi-clock", "midi-settings", "tempo-hold", "identity-tag"]
+PATCHES_MS50G = ["version-2.0", "midi-cc", "midi-clock", "midi-settings", "tempo-hold", "identity-tag"]
+# Its identity tag starts with G, not M: an MS-50G running the MS-70CDR build (--pedal ms50g) also reports 0x58
+# and M2xx, and editors must tell the two OSes apart. No overclock build: one MS-50G froze at 360 MHz (#79).
+TAG_LETTER_MS50G = "G"
+OUT_NAME_MS50G = "MIDISTOMP MS-50G 3.10 Updater.exe"
+OUT_NAME_MS50G_MAC = "MIDISTOMP MS-50G Updater.app"   # also the window title: Zoom's MS-50G title is 25 characters
 OUT_NAME = "MIDISTOMP V2.0 Updater.exe"
 OUT_NAME_MAC = "MIDISTOMP V2.0 Updater.app"
 OUT_NAME_OC = "MIDISTOMP V2.0 Updater (360MHz OC).exe"
@@ -43,30 +48,35 @@ TITLE_OC_MAC = "MIDISTOMP V2.0 OC Updater"
 PEDALS = [("ms70cdr", "MS-70CDR"), ("ms60b", "MS-60B"), ("ms50g", "MS-50G")]   # first is the default
 
 
-def identity_tag(name: str = NAME) -> str:
+def identity_tag(name: str = NAME, letter: str = "M") -> str:
     """The identity reply's 4 version bytes: "M" + the version digits ("V2.0.1" -> "M201").
     A 4th fix number (V2.0.4.1) keeps x.y.z's tag: a fix changes nothing editors read."""
     digits = "".join(re.findall(r"\d", name.rsplit("V", 1)[-1]))
     if len(digits) not in (3, 4):
         raise ValueError(f"{name}: the identity tag needs a 3-digit version (x.y.z, one digit each)")
-    return "M" + digits[:3]
+    return letter + digits[:3]
 
 
-def build(updater: Path, out: Path, mac: bool = False, cpu: str | None = None, pedal: str = "ms70cdr") -> int:
+def build(updater: Path, out: Path, mac: bool = False, cpu: str | None = None, pedal: str = "ms70cdr",
+          os_build: str = "ms70cdr-2.10") -> int:
     """cpu: an overclock patch (e.g. "360f" -> patches/cpu-360f.yaml); None keeps stock 300 MHz.
-    pedal: whose model byte the pedal will report (models/*.yaml key)."""
-    argv = ["build-mac" if mac else "build", str(updater), "--build-id", "ms70cdr-2.10", "--out", str(out),
-            "--stamp", f"version={NAME.split()[-1]}",   # SYSTEM page shows the full V2.0.3; boot and menu stay V2.0
-            "--pedal", pedal]
+    pedal: whose model byte the pedal will report (models/*.yaml key).
+    os_build: "ms50g-3.10" builds PATCHES_MS50G from Zoom's MS-50G updater; the model byte stays the updater's."""
+    ms50g = os_build == "ms50g-3.10"
+    argv = ["build-mac" if mac else "build", str(updater), "--build-id", os_build, "--out", str(out),
+            "--stamp", f"version={NAME.split()[-1]}"]   # SYSTEM page shows the full V2.0.3; boot and menu stay V2.0
+    if not ms50g:
+        argv += ["--pedal", pedal]
     if mac:
-        argv += ["--title", TITLE_OC_MAC if cpu else TITLE_MAC]
+        argv += ["--title", OUT_NAME_MS50G_MAC.removesuffix(".app") if ms50g else TITLE_OC_MAC if cpu else TITLE_MAC]
+    tag = identity_tag(letter=TAG_LETTER_MS50G if ms50g else "M")
     with tempfile.TemporaryDirectory() as tmp:
-        for p in PATCHES + ([f"cpu-{cpu}"] if cpu else []):
+        for p in (PATCHES_MS50G if ms50g else PATCHES) + ([f"cpu-{cpu}"] if cpu else []):
             path = ROOT / "patches" / f"{p}.yaml"
             if p == "identity-tag":  # the tag follows NAME, so it never goes stale
                 text = path.read_text(encoding="utf-8")
                 assert 'data: "4d323031"' in text, "identity-tag.yaml data line changed"
-                text = text.replace('data: "4d323031"', f'data: "{identity_tag().encode().hex()}"')
+                text = text.replace('data: "4d323031"', f'data: "{tag.encode().hex()}"')
                 path = Path(tmp) / path.name
                 path.write_text(text, encoding="utf-8")
             argv += ["--patch", str(path)]
@@ -157,13 +167,17 @@ def run(args: list[str]) -> int:
         return 1
     updater = Path(args[0].rstrip("/"))
     mac = updater.suffix == ".app"
-    model = models.load_all(ROOT / "models")["ms70cdr"]
-    want = model["stock_mac_updater_sha256" if mac else "stock_updater_sha256"]
+    all_models = models.load_all(ROOT / "models")
+    key = "stock_mac_updater_sha256" if mac else "stock_updater_sha256"
+    model = all_models["ms70cdr"]
+    want = model[key]
     try:
         got = hashlib.sha256((macapp.executable(updater) if mac else updater).read_bytes()).hexdigest()
     except OSError as e:
         print(f"Cannot read {updater}: {e}")
         return 1
+    if got == all_models["ms50g"][key]:
+        return run_ms50g(updater, mac)
     if got != want:
         print(f"{updater.name} is not Zoom's official MS-70CDR v2.10 updater.\n"
               f"sha256 {got}\nexpected {want}\nNothing was written.")
@@ -207,6 +221,27 @@ def run(args: list[str]) -> int:
                if pedal == "ms50g" else "only on a pedal tested at that clock")
     print(f"\nDone: {done[0]} (for the {dict(PEDALS)[pedal]})\nAlso built: {done[1]} (360 MHz overclock, {oc_note})"
           "\nFlash the one you want in update mode (see the MIDISTOMP user guide).")
+    return 0
+
+
+def run_ms50g(updater: Path, mac: bool) -> int:
+    """Zoom's MS-50G 3.10 updater: one build on the MS-50G's own OS (PATCHES_MS50G), no pedal question."""
+    out = updater.with_name(OUT_NAME_MS50G_MAC if mac else OUT_NAME_MS50G)
+    if mac and out.exists():
+        print(f"{out} already exists; move it away first. Nothing was written.")
+        return 1
+    try:
+        failed = build(updater, out, mac, os_build="ms50g-3.10")
+    except ValueError as e:
+        print(f"error: {e}")
+        failed = 1
+    if failed:
+        print("Build failed, nothing usable was written.")
+        return 1
+    if mac and sys.platform == "darwin" and sign_for_this_mac(out):
+        print(f"\nSigned {out.name} for this Mac.")
+    print(f"\nDone: {out} (MS-50G 3.10 OS: {', '.join(PATCHES_MS50G)}; identity {identity_tag(letter=TAG_LETTER_MS50G)})"
+          "\nFlash it in update mode. Zoom's own MS-50G 3.10 updater puts the stock OS back.")
     return 0
 
 
