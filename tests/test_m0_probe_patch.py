@@ -131,13 +131,16 @@ def test_vectors_branch_into_the_section():
         assert BASE + 48 <= target < BASE + len(data)
 
 
-def _spans(names):
+def _spans(names, build="ms70cdr-2.10"):
+    """Spans of the named patches' entries for one build (the probe and M2 builds are MS-70CDR)."""
     for p in names:
         patch = patcher.load(ROOT / "patches" / f"{p}.yaml")
         for s in patch.get("section", []):
-            yield s["addr"], s["addr"] + len(_data(s)), p
+            if s["model"] == build:
+                yield s["addr"], s["addr"] + len(_data(s)), p
         for w in patch.get("write", []):
-            yield w["addr"], w["addr"] + len(bytes.fromhex(w["data"])), p + " write"
+            if w["model"] == build:
+                yield w["addr"], w["addr"] + len(bytes.fromhex(w["data"])), p + " write"
 
 
 def test_probe_build_does_not_overlap():
