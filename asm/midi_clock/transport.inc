@@ -1,4 +1,4 @@
-; Shared by clock.S and poll.S (MS-70CDR 2.10).
+; Shared by clock.S and poll.S (MS-70CDR 2.10; MS-50G 3.10 with BUILD_MS50G_3_10).
 ;
 ; Transport block for custom effects (issue #24): 8 words at a fixed L2
 ; address, read by effects with plain loads. Loaded at boot with the magic
@@ -44,12 +44,21 @@
         .equ    V_WANT, 92                  ; tempo for poll.S to apply, 0 = none
         .equ    V_TR, 96                    ; times of the last 24 ticks
 
+        .ifdef  BUILD_MS50G_3_10            ; MS-50G 3.10 OS (docs/dev/ms70cdr-addresses.md, midi-clock)
+        .equ    CLOCK_GETTICKS, 0xC00DF360
+        .equ    TEMPO_VALUE, 0xC009C06C
+        .equ    SET_SETTING, 0xC00CAC64
+        .equ    TEMPO_SETTING, 0xC00EE3D8
+        .equ    EVENT_POST, 0xC00CC680
+        .equ    UI_EVENT_OFS, 676
+        .else
         .equ    CLOCK_GETTICKS, 0xC00DEE20  ; SYS/BIOS Clock_getTicks, 1 ms
         .equ    TEMPO_VALUE, 0xC009C06C     ; patch TEMPO, int BPM
         .equ    SET_SETTING, 0xC00CAB44     ; (setting, value, notify)
         .equ    TEMPO_SETTING, 0xC00EDEE0   ; value ptr, min 40, max 250
         .equ    EVENT_POST, 0xC00CBF40
         .equ    UI_EVENT_OFS, 656
+        .endif
 
 ; Update the block atomically: interrupts off (nothing can read it half
 ; written on this single core), sequence odd while writing.

@@ -131,15 +131,14 @@ def test_vectors_branch_into_the_section():
         assert BASE + 48 <= target < BASE + len(data)
 
 
-def _spans(names, build="ms70cdr-2.10"):
-    """Spans of the named patches' entries for one build (the probe and M2 builds are MS-70CDR)."""
+def _spans(names):
     for p in names:
         patch = patcher.load(ROOT / "patches" / f"{p}.yaml")
         for s in patch.get("section", []):
-            if s["model"] == build:
+            if s["model"] == "ms70cdr-2.10":                    # this build's OS only
                 yield s["addr"], s["addr"] + len(_data(s)), p
         for w in patch.get("write", []):
-            if w["model"] == build:
+            if w["model"] == "ms70cdr-2.10":
                 yield w["addr"], w["addr"] + len(bytes.fromhex(w["data"])), p + " write"
 
 
