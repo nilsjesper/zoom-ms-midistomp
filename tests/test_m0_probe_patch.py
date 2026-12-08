@@ -135,9 +135,11 @@ def _spans(names):
     for p in names:
         patch = patcher.load(ROOT / "patches" / f"{p}.yaml")
         for s in patch.get("section", []):
-            yield s["addr"], s["addr"] + len(_data(s)), p
+            if s["model"] == "ms70cdr-2.10":                    # this build's OS only
+                yield s["addr"], s["addr"] + len(_data(s)), p
         for w in patch.get("write", []):
-            yield w["addr"], w["addr"] + len(bytes.fromhex(w["data"])), p + " write"
+            if w["model"] == "ms70cdr-2.10":
+                yield w["addr"], w["addr"] + len(bytes.fromhex(w["data"])), p + " write"
 
 
 def test_probe_build_does_not_overlap():
