@@ -19,11 +19,18 @@ def available() -> bool:
     return Path(PREFIX + "as").exists() or Path(PREFIX + "as.exe").exists()  # .exe: Windows build
 
 
-def assemble(src: str | Path, addr: int, whole_packets: bool = False) -> bytes:
+def build_symbol(build: str) -> str:
+    """The symbol a source tests with .ifdef to pick a build's OS addresses: ms50g-3.10 -> BUILD_MS50G_3_10."""
+    return "BUILD_" + "".join(c if c.isalnum() else "_" for c in build).upper()
+
+
+def assemble(src: str | Path, addr: int, whole_packets: bool = False, build: str | None = None) -> bytes:
+    """build: a build id other than the default (ms70cdr-2.10), defined as build_symbol(build) = 1."""
+    defsym = ["--defsym", build_symbol(build) + "=1"] if build and build != "ms70cdr-2.10" else []
     with tempfile.TemporaryDirectory() as tmp:
         obj, elf, out, ld = (os.path.join(tmp, n) for n in ("a.o", "a.elf", "a.bin", "a.ld"))
         Path(ld).write_text(f"SECTIONS {{ . = 0x{addr:08X}; .text : {{ *(.text) }} /DISCARD/ : {{ *(*) }} }}\n")
-        subprocess.run([PREFIX + "as", "-mlittle-endian", "-march=c674x", "-I", str(Path(src).parent), "-o", obj, str(src)], check=True)
+        subprocess.run([PREFIX + "as", "-mlittle-endian", "-march=c674x", *defsym, "-I", str(Path(src).parent), "-o", obj, str(src)], check=True)
         subprocess.run([PREFIX + "ld", "-EL", "-T", ld, "-e", hex(addr), "-o", elf, obj], check=True)
         subprocess.run([PREFIX + "objcopy", "-O", "binary", "-j", ".text", elf, out], check=True)
         code = Path(out).read_bytes()

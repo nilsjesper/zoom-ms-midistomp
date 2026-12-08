@@ -4,11 +4,17 @@
 #   F0 7E 00 06 02 52 61 00 00 00 32 2E 31 30 F7   ("2.10"; the bootloader says "1.10")
 # With this patch the last 4 bytes read "M201" (MIDISTOMP 2.0.1). Tested 2026-11-06 on Luca's
 # MS-70CDR: reply reads M201, Effect Manager still works.
+# MS-50G 3.10: the same copy, from 0xC00ED1E8 ("3.10", returned by 0xC00AD538, which the
+# identity reply builder 0xC00AD884 calls; 4 callers, as on the MS-70CDR). Not run on a pedal yet.
 name: identity-tag
 description: identity reply version bytes "2.10" -> "M201"
-builds: [ms70cdr-2.10]
+builds: [ms70cdr-2.10, ms50g-3.10]
 write:
   - model: ms70cdr-2.10
     addr: 0xC00ECCE8
     expect: "322e3130"
     data: "4d323031"   # "M201"; midistomp_builder.py sets it from its NAME on every build
+  - model: ms50g-3.10
+    addr: 0xC00ED1E8
+    expect: "332e3130"
+    data: "4d323031"   # set from the builder's NAME, as above

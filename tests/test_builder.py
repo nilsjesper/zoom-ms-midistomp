@@ -16,14 +16,16 @@ def test_refuses_other_files(tmp_path):
 
 
 def test_patch_files_exist():
-    assert all((builder.ROOT / "patches" / f"{p}.yaml").exists() for p in builder.PATCHES)
+    assert all((builder.ROOT / "patches" / f"{p}.yaml").exists() for p in builder.PATCHES + builder.PATCHES_MS50G)
 
 
-def test_release_sections_do_not_overlap():
+@pytest.mark.parametrize("build, patches", [("ms70cdr-2.10", builder.PATCHES), ("ms50g-3.10", builder.PATCHES_MS50G)])
+def test_release_sections_do_not_overlap(build, patches):
     from zoomms import patcher
     spans = sorted((s["addr"], s["addr"] + len(bytes.fromhex("".join(s["data"].split()))), p)
-                   for p in builder.PATCHES
-                   for s in patcher.load(builder.ROOT / "patches" / f"{p}.yaml").get("section", []))
+                   for p in patches
+                   for s in patcher.load(builder.ROOT / "patches" / f"{p}.yaml").get("section", [])
+                   if s["model"] == build)
     for (_, end, a), (start, _, b) in zip(spans, spans[1:]):
         assert end <= start, f"{a} and {b} overlap at 0x{start:08X}"
 
