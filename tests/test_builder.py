@@ -118,3 +118,43 @@ def test_ms50g_build_applies_every_patch(tmp_path, capsys):
     log = capsys.readouterr().out
     assert "Preset.bin bytes changed: 0" in log   # the model byte stays the MS-50G's own
     assert (out / "Contents" / "Resources" / "Main.bin").exists()
+
+
+def test_report_choice(monkeypatch):
+    for typed, want in (("", "midistomp"), ("1", "midistomp"), ("2", "stock"), ("3", None)):
+        monkeypatch.setattr("builtins.input", lambda: typed)
+        assert builder.ask_report_typed() == want
+    assert builder.ms50g_out_name(True, "midistomp") == builder.OUT_NAME_MS50G_MAC
+    assert builder.ms50g_out_name(True, "stock") == "MIDISTOMP MS-50G Updater (stock ID).app"
+    assert builder.ms50g_out_name(False, "stock") == "MIDISTOMP MS-50G 3.10 Updater (stock ID).exe"
+
+
+def test_stock_report_leaves_out_only_the_identity_tag(monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(builder.cli, "main", lambda argv: seen.append(argv) or 0)
+    patches = lambda argv: [Path(argv[i + 1]).stem for i, a in enumerate(argv) if a == "--patch"]
+    builder.build(tmp_path / "z.app", tmp_path / "o.app", mac=True, os_build="ms50g-3.10")
+    builder.build(tmp_path / "z.app", tmp_path / "o.app", mac=True, os_build="ms50g-3.10", report="stock")
+    assert patches(seen[0]) == builder.PATCHES_MS50G
+    assert patches(seen[1]) == [p for p in builder.PATCHES_MS50G if p != "identity-tag"]
+    assert seen[0][seen[0].index("--title") + 1] == seen[1][seen[1].index("--title") + 1]   # file name differs, title doesn't
+    with pytest.raises(ValueError):
+        builder.build(tmp_path / "z.app", tmp_path / "o.app", mac=True, report="stock")   # MS-70CDR OS
+    with pytest.raises(ValueError):
+        builder.build(tmp_path / "z.app", tmp_path / "o.app", mac=True, os_build="ms50g-3.10", report="other")
+
+
+def test_report_flag(monkeypatch, tmp_path, capsys):
+    got = []
+    monkeypatch.setattr(builder, "run_ms50g", lambda updater, mac, report: got.append(report) or 0)
+    monkeypatch.setattr(builder.macapp, "executable", lambda app: app / "x")
+    app = tmp_path / "Z.app"
+    app.mkdir()
+    sha = builder.models.load_all(builder.ROOT / "models")["ms50g"]["stock_mac_updater_sha256"]
+    monkeypatch.setattr(builder.hashlib, "sha256", lambda data: type("H", (), {"hexdigest": lambda self: sha})())
+    (app / "x").write_bytes(b"")
+    assert builder.run([str(app), "--report", "stock"]) == 0 and got == ["stock"]
+    assert builder.run(["--report", "midistomp", str(app)]) == 0 and got[-1] == "midistomp"
+    assert builder.run([str(app)]) == 0 and got[-1] is None
+    assert builder.run([str(app), "--report", "nope"]) == 1
+    assert "Nothing was written" in capsys.readouterr().out
