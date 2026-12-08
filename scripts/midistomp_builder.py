@@ -12,6 +12,8 @@ MIDISTOMP V2.0 Updater.app, same as `zoomms build-mac`. On a Mac it then signs
 that app for this Mac (xattr + ad-hoc codesign), so it opens with a double-click.
 Started with no file (a double-click on the Mac), it asks for the path: the user
 drags the app into the Terminal window.
+Zoom's MS-50G 3.10 updater also gets a question: report the MIDISTOMP version or Zoom's
+stock one to editors (REPORTS); `--report midistomp|stock` answers it ahead.
 """
 
 from __future__ import annotations
@@ -39,6 +41,15 @@ PATCHES_MS50G = ["version-2.0", "midi-cc", "midi-clock", "midi-settings", "tempo
 TAG_LETTER_MS50G = "G"
 OUT_NAME_MS50G = "MIDISTOMP MS-50G 3.10 Updater.exe"
 OUT_NAME_MS50G_MAC = "MIDISTOMP MS-50G Updater.app"   # also the window title: Zoom's MS-50G title is 25 characters
+# What the MS-50G build's identity reply says. "midistomp" (the default) applies identity-tag: Modwerk can tell the
+# build from stock, but editors that accept only known firmware (sym.bios.is, ToneLib-Zoom) refuse it. "stock"
+# leaves Zoom's "3.10": every editor takes it as a stock MS-50G and nothing can tell MIDISTOMP is installed.
+# Only for the MS-50G's own OS: the MS-70CDR OS on a 50G or 60B would report "2.10" under that model, which no
+# stock pedal does, and an editor could take it for the wrong OS.
+REPORTS = [("midistomp", "MIDISTOMP version"), ("stock", "Zoom's stock version (3.10)")]   # first is the default
+REPORT_NOTES = {"midistomp": "Modwerk can tell MIDISTOMP is installed; sym.bios.is and ToneLib-Zoom refuse the pedal.",
+                "stock": "Every editor takes it as a stock MS-50G; no tool can tell MIDISTOMP is installed."}
+OUT_SUFFIX_STOCK = " (stock ID)"   # in the file name only, so the two builds can't be mixed up; the Mac title stays
 OUT_NAME = "MIDISTOMP V2.0 Updater.exe"
 OUT_NAME_MAC = "MIDISTOMP V2.0 Updater.app"
 OUT_NAME_OC = "MIDISTOMP V2.0 Updater (360MHz OC).exe"
@@ -58,11 +69,16 @@ def identity_tag(name: str = NAME, letter: str = "M") -> str:
 
 
 def build(updater: Path, out: Path, mac: bool = False, cpu: str | None = None, pedal: str = "ms70cdr",
-          os_build: str = "ms70cdr-2.10") -> int:
+          os_build: str = "ms70cdr-2.10", report: str = "midistomp") -> int:
     """cpu: an overclock patch (e.g. "360f" -> patches/cpu-360f.yaml); None keeps stock 300 MHz.
     pedal: whose model byte the pedal will report (models/*.yaml key).
-    os_build: "ms50g-3.10" builds PATCHES_MS50G from Zoom's MS-50G updater; the model byte stays the updater's."""
+    os_build: "ms50g-3.10" builds PATCHES_MS50G from Zoom's MS-50G updater; the model byte stays the updater's.
+    report: "stock" leaves out identity-tag (REPORTS); MS-50G OS only."""
     ms50g = os_build == "ms50g-3.10"
+    if report not in dict(REPORTS):
+        raise ValueError(f"report must be one of {', '.join(dict(REPORTS))}, not {report!r}")
+    if report == "stock" and not ms50g:
+        raise ValueError("the stock version report is only for the MS-50G's own 3.10 OS")
     argv = ["build-mac" if mac else "build", str(updater), "--build-id", os_build, "--out", str(out),
             "--stamp", f"version={NAME.split()[-1]}"]   # SYSTEM page shows the full V2.0.3; boot and menu stay V2.0
     if not ms50g:
@@ -72,6 +88,8 @@ def build(updater: Path, out: Path, mac: bool = False, cpu: str | None = None, p
     tag = identity_tag(letter=TAG_LETTER_MS50G if ms50g else "M")
     with tempfile.TemporaryDirectory() as tmp:
         for p in (PATCHES_MS50G if ms50g else PATCHES) + ([f"cpu-{cpu}"] if cpu else []):
+            if p == "identity-tag" and report == "stock":
+                continue
             path = ROOT / "patches" / f"{p}.yaml"
             if p == "identity-tag":  # the tag follows NAME, so it never goes stale
                 text = path.read_text(encoding="utf-8")
@@ -103,31 +121,34 @@ def ask_path() -> list[str]:
         return []
 
 
-def ask_pedal() -> str | None:
-    """Which pedal the updater is for (its model byte), in a window; None if closed.
-    Falls back to the typed question when no window can open."""
+def ask_choice(question: str, choices: list[tuple[str, str]], note: str | dict[str, str]) -> str | None:
+    """One question in a window, the first choice preselected; None if closed. note: one line under the choices,
+    or one per choice (shown for the selected one). Falls back to the typed question when no window can open."""
     try:
         import tkinter as tk
         from tkinter import ttk
         root = tk.Tk()
     except Exception:  # no Tk in this build, or no display
-        return ask_pedal_typed()
+        return ask_choice_typed(question, choices)
     root.title(f"{NAME} builder")
     root.resizable(False, False)
-    choice, picked = tk.StringVar(value=PEDALS[0][0]), []
+    choice, picked = tk.StringVar(value=choices[0][0]), []
     def next_():
         picked.append(choice.get())
         root.destroy()
-    ttk.Label(root, text="Which pedal will you flash?").pack(padx=24, pady=(18, 8), anchor="w")
-    for key, name in PEDALS:
+    ttk.Label(root, text=question).pack(padx=24, pady=(18, 8), anchor="w")
+    for key, name in choices:
         ttk.Radiobutton(root, text=name, value=key, variable=choice).pack(padx=36, pady=2, anchor="w")
-    ttk.Label(root, text="Sets the model the pedal reports to editors and Zoom's updaters.",
-              foreground="gray").pack(padx=24, pady=(10, 0), anchor="w")
+    hint = ttk.Label(root, foreground="gray", wraplength=420, justify="left")
+    hint.pack(padx=24, pady=(10, 0), anchor="w")
+    show = lambda *_: hint.configure(text=note if isinstance(note, str) else note[choice.get()])
+    choice.trace_add("write", show)
+    show()
     ttk.Button(root, text="Next", command=next_, default="active").pack(padx=24, pady=18, anchor="e")
     root.bind("<Return>", lambda e: next_())
-    test_pick = os.environ.get("MIDISTOMP_TEST_PICK")   # CI: picks this pedal and presses Next, to test the frozen window
+    test_pick = os.environ.get("MIDISTOMP_TEST_PICK")   # CI: picks this choice (if offered) and presses Next, to test the frozen window
     if test_pick:
-        root.after(8000, lambda: (choice.set(test_pick), next_()))
+        root.after(8000, lambda: (test_pick in dict(choices) and choice.set(test_pick), next_()))
     root.lift()
     root.attributes("-topmost", True)   # in front of the console window that started it
     root.after_idle(root.attributes, "-topmost", False)
@@ -136,19 +157,41 @@ def ask_pedal() -> str | None:
     return picked[0] if picked else None
 
 
-def ask_pedal_typed() -> str | None:
-    """The same question in the console: Enter keeps the MS-70CDR."""
-    print("\nWhich pedal will you flash?")
-    for i, (_, name) in enumerate(PEDALS, 1):
+def ask_choice_typed(question: str, choices: list[tuple[str, str]]) -> str | None:
+    """The same question in the console: Enter keeps the first choice."""
+    print(f"\n{question}")
+    for i, (_, name) in enumerate(choices, 1):
         print(f"  {i}) {name}" + ("  (press Enter)" if i == 1 else ""))
     try:
         line = input().strip()
     except EOFError:
         line = ""
-    if line in ("", "1", "2", "3"):
-        return PEDALS[int(line or 1) - 1][0]
-    print(f"{line!r} is not 1, 2 or 3. Nothing was written.")
+    numbers = [str(i) for i in range(1, len(choices) + 1)]
+    if line in ("", *numbers):
+        return choices[int(line or 1) - 1][0]
+    print(f"{line!r} is not {', '.join(numbers[:-1])} or {numbers[-1]}. Nothing was written.")
     return None
+
+
+PEDAL_QUESTION = "Which pedal will you flash?"
+PEDAL_NOTE = "Sets the model the pedal reports to editors and Zoom's updaters."
+REPORT_QUESTION = "Which firmware version should the pedal report to editors?"
+
+
+def ask_pedal() -> str | None:
+    return ask_choice(PEDAL_QUESTION, PEDALS, PEDAL_NOTE)
+
+
+def ask_pedal_typed() -> str | None:
+    return ask_choice_typed(PEDAL_QUESTION, PEDALS)
+
+
+def ask_report() -> str | None:
+    return ask_choice(REPORT_QUESTION, REPORTS, REPORT_NOTES)
+
+
+def ask_report_typed() -> str | None:
+    return ask_choice_typed(REPORT_QUESTION, REPORTS)
 
 
 def out_name(name: str, pedal: str) -> str:
@@ -157,6 +200,14 @@ def out_name(name: str, pedal: str) -> str:
 
 
 def run(args: list[str]) -> int:
+    report = None
+    if "--report" in args:   # skips the question; MS-50G updater only
+        i = args.index("--report")
+        report = args[i + 1] if i + 1 < len(args) else ""
+        args = args[:i] + args[i + 2:]
+        if report not in dict(REPORTS):
+            print(f"--report takes {' or '.join(dict(REPORTS))}, not {report!r}. Nothing was written.")
+            return 1
     if not args and getattr(sys, "frozen", False) and sys.platform == "darwin":
         args = ask_path()
     if len(args) != 1:
@@ -177,13 +228,15 @@ def run(args: list[str]) -> int:
         print(f"Cannot read {updater}: {e}")
         return 1
     if got == all_models["ms50g"][key]:
-        return run_ms50g(updater, mac)
+        return run_ms50g(updater, mac, report)
+    if report is not None:
+        print("--report is only for Zoom's MS-50G 3.10 updater. Nothing was written.")
+        return 1
     if got != want:
         print(f"{updater.name} is not Zoom's official MS-70CDR v2.10 updater.\n"
               f"sha256 {got}\nexpected {want}\nNothing was written.")
         return 1
-    interactive = getattr(sys, "frozen", False) or (sys.stdin is not None and sys.stdin.isatty())   # also from source in a terminal; tests keep the default
-    pedal = ask_pedal() if interactive else PEDALS[0][0]
+    pedal = ask_pedal() if interactive() else PEDALS[0][0]
     if pedal is None:
         print("No pedal chosen. Nothing was written.")
         return 1
@@ -224,14 +277,30 @@ def run(args: list[str]) -> int:
     return 0
 
 
-def run_ms50g(updater: Path, mac: bool) -> int:
-    """Zoom's MS-50G 3.10 updater: one build on the MS-50G's own OS (PATCHES_MS50G), no pedal question."""
-    out = updater.with_name(OUT_NAME_MS50G_MAC if mac else OUT_NAME_MS50G)
+def interactive() -> bool:
+    """Frozen, or from source in a terminal; tests and scripts keep the defaults."""
+    return getattr(sys, "frozen", False) or (sys.stdin is not None and sys.stdin.isatty())
+
+
+def ms50g_out_name(mac: bool, report: str) -> str:
+    name = OUT_NAME_MS50G_MAC if mac else OUT_NAME_MS50G
+    return name.replace(" Updater", f" Updater{OUT_SUFFIX_STOCK}") if report == "stock" else name
+
+
+def run_ms50g(updater: Path, mac: bool, report: str | None = None) -> int:
+    """Zoom's MS-50G 3.10 updater: one build on the MS-50G's own OS (PATCHES_MS50G), no pedal question.
+    report: REPORTS key; None asks when interactive, else keeps the default."""
+    if report is None:
+        report = ask_report() if interactive() else REPORTS[0][0]
+        if report is None:
+            print("No version report chosen. Nothing was written.")
+            return 1
+    out = updater.with_name(ms50g_out_name(mac, report))
     if mac and out.exists():
         print(f"{out} already exists; move it away first. Nothing was written.")
         return 1
     try:
-        failed = build(updater, out, mac, os_build="ms50g-3.10")
+        failed = build(updater, out, mac, os_build="ms50g-3.10", report=report)
     except ValueError as e:
         print(f"error: {e}")
         failed = 1
@@ -240,7 +309,9 @@ def run_ms50g(updater: Path, mac: bool) -> int:
         return 1
     if mac and sys.platform == "darwin" and sign_for_this_mac(out):
         print(f"\nSigned {out.name} for this Mac.")
-    print(f"\nDone: {out} (MS-50G 3.10 OS: {', '.join(PATCHES_MS50G)}; identity {identity_tag(letter=TAG_LETTER_MS50G)})"
+    patches = [p for p in PATCHES_MS50G if not (p == "identity-tag" and report == "stock")]
+    reports = identity_tag(letter=TAG_LETTER_MS50G) if report == "midistomp" else "3.10, as stock"
+    print(f"\nDone: {out} (MS-50G 3.10 OS: {', '.join(patches)}; reports version {reports})"
           "\nFlash it in update mode. Zoom's own MS-50G 3.10 updater puts the stock OS back.")
     return 0
 

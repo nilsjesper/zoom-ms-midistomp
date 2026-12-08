@@ -19,7 +19,7 @@ folder, which is outside this repository: change both together.
 import os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
-TAG = "G204"
+IDENTITIES = {"G204": "MIDISTOMP tag", "3.10": "stock version, a --report stock build"}   # midistomp_builder.py REPORTS
 EMU = Path(os.environ.get("EMU", Path.home() / ".local/share/zoom-ms-emulator/build/c6xboot"))
 EMU_TIMEOUT_S = 600
 Z = "F0 52 00 58"
@@ -151,7 +151,8 @@ def main():
 
     m = reply("identity", lambda m: m[:5] == [0xF0, 0x7E, 0x00, 0x06, 0x02])
     version = bytes(m[-5:-1]).decode("ascii", "replace") if m else None
-    report(bool(m) and m[6] == 0x58 and version == TAG, "identity", f"model {m[6]:#04x}, version {version!r}" if m else "no reply")
+    report(bool(m) and m[6] == 0x58 and version in IDENTITIES, "identity",
+           f"model {m[6]:#04x}, version {version!r} ({IDENTITIES.get(version, 'unknown')})" if m else "no reply")
     start, off, on, low, high = (patch(x) for x in ("start", "cc14_off", "cc14_on", "cc15_low", "cc15_high"))
     if not start:
         report(False, "edit buffer read in editor mode", "no reply to 29")
