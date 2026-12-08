@@ -1,5 +1,6 @@
 ; Second part of hold.S (it did not fit in one free L2 block), MS-70CDR 2.10
-; OS: footswitch hold timer, AUTO SAVE check and button releases.
+; OS (MS-50G 3.10 with BUILD_MS50G_3_10, addresses in hold.inc): footswitch
+; hold timer, AUTO SAVE check and button releases.
 
         .include "hold.inc"
 

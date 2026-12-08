@@ -1,4 +1,4 @@
-; Tempo knob speed-up (MS-70CDR 2.10 OS): A4 = knob 1 steps -> A4 = steps,
+; Tempo knob speed-up (MS-70CDR 2.10 OS; MS-50G 3.10 with BUILD_MS50G_3_10): A4 = knob 1 steps -> A4 = steps,
 ; bigger on a fast turn. The same curve as the mixer's knob_step (port of the
 ; stock step 0xC00ABE58) with range 210 (40-250 BPM): when the last key event
 ; was knob 1 too and a detent took iv < 20 ms, steps * (21 - iv) * 210 / 150
@@ -7,8 +7,12 @@
 
         .include "hold.inc"
 
-        .equ    LAST_EVENT, 0xC009D024      ; stock: last key-loop event
+        .equ    LAST_EVENT, 0xC009D024      ; stock: last key-loop event (both OSes)
+        .ifdef  BUILD_MS50G_3_10            ; MS-50G 3.10 OS: the same RTS divide code, 0x4C0 up like DIVU
+        .equ    DIVI, 0xC00DBA60
+        .else
         .equ    DIVI, 0xC00DB5A0            ; stock signed divide (A4 / B4)
+        .endif
 
         .text
         .nocmp

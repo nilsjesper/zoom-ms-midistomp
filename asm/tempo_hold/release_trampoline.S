@@ -2,6 +2,7 @@
 ; Placed at 0xC00D3AF0: zero bytes after a function's return (bnop b3,5) at the
 ; end of a plain fetch packet, never a branch target. Called from
 ; 0xC00AD1B8; B3 still holds the return address. Clobbers B0 (caller-saved).
+; MS-50G 3.10: placed at 0xC00D3F30, called from 0xC00AD2D8 (same bytes).
         .text
         .global release_trampoline
 release_trampoline:

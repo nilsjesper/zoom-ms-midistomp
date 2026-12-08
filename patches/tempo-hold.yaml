@@ -1,6 +1,6 @@
 # Tempo screen, HOLD FOR MOMENTARY and button combos (issue #28, v0.6).
-# MS-70CDR 2.10 OS (addresses: docs/dev/ms70cdr-addresses.md). Apply after midi-settings.yaml (HOLD FOR's
-# choice screen and V_HOLDM live there).
+# MS-70CDR 2.10 OS and MS-50G 3.10 OS (addresses: docs/dev/ms70cdr-addresses.md). Apply
+# after midi-settings.yaml (HOLD FOR's choice screen and V_HOLDM live there).
 #   Tempo screen: knob 1 turns the tempo, TURN OR TAP / MIDI CLOCK line,
 #   closes 2 s after the last turn or tap; the TAP softkey reads TEMPO.
 #   HOLD FOR MOMENTARY; BOTTOM + RIGHT opens the tuner, BOTTOM + LEFT the
@@ -12,7 +12,7 @@
 # and tests/test_tempo_hold_patch.py checks it still matches the source.
 name: tempo-hold
 description: Tempo screen knob, HOLD FOR MOMENTARY, tuner and tempo combos
-builds: [ms70cdr-2.10]
+builds: [ms70cdr-2.10, ms50g-3.10]
 write:
   # Footswitch press with the tempo screen open: never flips, whatever
   # HOLD FOR says (callp HOLD FOR getter -> mvk .S1 1,a4)
@@ -176,6 +176,168 @@ write:
     expect: "00000000000000000000000000000000"
     data: "2a7e48026a07600212da890f00800000"
     source: asm/tempo_hold/tuner_label_trampoline.S
+  # MS-50G 3.10: footswitch press with the tempo screen open: never flips, whatever
+  # HOLD FOR says (callp HOLD FOR getter -> mvk .S1 1,a4)
+  - model: ms50g-3.10
+    addr: 0xC00ACBD8
+    expect: "12231a10"
+    data: "a8000002"
+  # MS-50G 3.10: footswitch release with the tempo screen open: always taps (same)
+  - model: ms50g-3.10
+    addr: 0xC00ACA40
+    expect: "12531a10"
+    data: "a8000002"
+  # MS-50G 3.10: tempo screen (state 2) timeout: set a6,0,30,a6 (forever) -> mvk .S1 2000,a6
+  - model: ms50g-3.10
+    addr: 0xC00CB96C
+    expect: "891e1803"
+    data: "29e80303"
+  # MS-50G 3.10: tempo box (x, y, w, h halfwords, only the tempo screen uses it): y 29 h 26
+  # -> y 27 h 37, down to the bottom row, so our line fits inside it
+  - model: ms50g-3.10
+    addr: 0xC00EBB64
+    expect: "04001d0078001a00"
+    data: "04001b0078002500"
+  # MS-50G 3.10: softkey label "TAP" (0xC00ECDC7) -> "TEMPO" (0xC00EB13F, the tempo box title)
+  - model: ms50g-3.10
+    addr: 0xC00CB3C8
+    expect: "aae36602"
+    data: "aa9f5802"
+  # MS-50G 3.10: call site: the overlay draw for states 2 and 5 (stock 0xC00AAC48) -> tempo_draw trampoline
+  - model: ms50g-3.10
+    addr: 0xC00BA930
+    expect: "1365e01f"
+    data: "132a2210"
+  - model: ms50g-3.10
+    addr: 0xC00CBA70
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/tempo_draw_trampoline.S
+    data: "2a407d00eac008006203000000800000"
+  # MS-50G 3.10: call site: the key loop's knob turn call (stock 0xC00AC214) -> knob trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD10C
+    expect: "9322fe1f"
+    data: "13564910"
+  - model: ms50g-3.10
+    addr: 0xC00D1BB0
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/knob_trampoline.S
+    data: "2a447d00eac008006203000000800000"
+  # MS-50G 3.10: call site: the knob press tap (stock 0xC00B9DA8) -> tap trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AC9F0
+    expect: "12791a10"
+    data: "12ca4a10"
+  # MS-50G 3.10: call site: the footswitch release tap -> tap trampoline
+  - model: ms50g-3.10
+    addr: 0xC00ACA50
+    expect: "126d1a10"
+    data: "12be4a10"
+  - model: ms50g-3.10
+    addr: 0xC00D2030
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/tap_trampoline.S
+    data: "2a487d00eac008006203000000800000"
+  # MS-50G 3.10: call site: the footswitch press flip (stock 0xC00ABDE4) -> toggle trampoline
+  - model: ms50g-3.10
+    addr: 0xC00ACC2C
+    expect: "9238fe1f"
+    data: "12ea4c10"
+  - model: ms50g-3.10
+    addr: 0xC00D3370
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/toggle_trampoline.S
+    data: "2a4c7d00eac008006203000000800000"
+  # MS-50G 3.10: call site: the key loop's footswitch release call (stock 0xC00ACA1C) -> release trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD2D8
+    expect: "93ebfe1f"
+    data: "138e4d10"
+  - model: ms50g-3.10
+    addr: 0xC00D3F30
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/release_trampoline.S
+    data: "2a507d00eac008006203000000800000"
+  # MS-50G 3.10: call site: the key loop's type hold call, event 228 (stock 0xC00ABB80) -> combo trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD090
+    expect: "1360fd1f"
+    data: "138a4e10"
+  # MS-50G 3.10: event 229 too -> combo trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD064
+    expect: "1364fd1f"
+    data: "138e4e10"
+  # MS-50G 3.10: call site: the cursor hold call, events 230/231 (stock 0xC00ABA90) -> combo trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD034
+    expect: "134efd1f"
+    data: "13964e10"
+  - model: ms50g-3.10
+    addr: 0xC00D44D0
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/combo_trampoline.S
+    data: "2a547d00eac008006203000000800000"
+  # MS-50G 3.10: call site: the key loop's footswitch hold call, event 224 (stock 0xC00ABE58) -> hold trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD0E4
+    expect: "13affd1f"
+    data: "13ba4e10"
+  - model: ms50g-3.10
+    addr: 0xC00D46B0
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/hold_trampoline.S
+    data: "2a907f00eac008006203000000800000"
+  # MS-50G 3.10: call site: AUTO SAVE's patch-changed check (stock 0xC00B87F4) -> dirty trampoline
+  - model: ms50g-3.10
+    addr: 0xC00ACCE4
+    expect: "92621710"
+    data: "12e24f10"
+  - model: ms50g-3.10
+    addr: 0xC00D4BF0
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/dirty_trampoline.S
+    data: "2a947f00eac008006203000000800000"
+  # MS-50G 3.10: call site: the type button release calls, events 69/71 (stock 0xC00AC574) -> swallow trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD1F8
+    expect: "9372fe1f"
+    data: "13325710"
+  # MS-50G 3.10: event 71 too -> swallow trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD1A8
+    expect: "937afe1f"
+    data: "133a5710"
+  # MS-50G 3.10: call site: the cursor release call, events 73/75 (stock 0xC00AC434) -> swallow trampoline
+  - model: ms50g-3.10
+    addr: 0xC00AD158
+    expect: "935efe1f"
+    data: "13465710"
+  - model: ms50g-3.10
+    addr: 0xC00D8B70
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/swallow_trampoline.S
+    data: "2a987f00eac008006203000000800000"
+  # MS-50G 3.10: middle knob release (event 65, stock 0xC00AC8B0) -> tuner_exit
+  - model: ms50g-3.10
+    addr: 0xC00AD290
+    expect: "13c6fe1f"
+    data: "13e25710"
+  - model: ms50g-3.10
+    addr: 0xC00D9190
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/tuner_exit_trampoline.S
+    data: "2ae07300eac008006203000000800000"
+  # MS-50G 3.10: tuner screen, middle knob softkey (stock 0xC009F8F0 with a blank label) -> EXIT
+  - model: ms50g-3.10
+    addr: 0xC00BA5E8
+    expect: "1362ca1f"
+    data: "133e4110"
+  - model: ms50g-3.10
+    addr: 0xC00DAFD0
+    expect: "00000000000000000000000000000000"
+    source: asm/tempo_hold/tuner_label_trampoline.S
+    data: "aacb4a026a0760021226890f00800000"
 section:
   # Vectors and handlers, in free L2 after settings.S
   - model: ms70cdr-2.10
@@ -249,4 +411,76 @@ section:
       5a0310022ad0da02ea06e0026203140062818501280a0000f88a8000100c0090
       e442bc02a80a0000f80010022869000300200000008814020040000000881802
       2a4b0002002000002ad0da02ea06e0026203140062818601d80f9000f442bc80
+      e622bc01e4423c02006000005208800762030c00008000000000000000000000
+  # MS-50G 3.10: vectors and handlers, at the same L2 address (free there too)
+  - model: ms50g-3.10
+    addr: 0x1181FA80
+    source: asm/tempo_hold/hold.S
+    data: >-
+      9212000000800000121f0000008000001244000000800000924a000000800000
+      1253000000800000926400000080000052f8ff07f622bc012ab0f902ea06e002
+      620314006281820128807300e8c008002a007500eac0080064228000e6028000
+      e622bc0100600000f880040128fa8001f8490c01580a8400f82f88005a2f8400
+      f83f8400d82d04025208800762030c000080000052f8ff07f622bc012a24d602
+      6a05e002620314006281830112f2ff1fd80f90002a707f02eac00802a80f0003
+      2a767f82eac008822811008358a30002aa1a00032a70fe02ea04e00262031400
+      62818101e622bc01006000005208800762030c00008000006e52000028500000
+      00400000788a800058a38020102200900080000052f8ff07f622bc01f4423c02
+      f462bc0258a300022a08dd026a06e0026203140062818601f4823c02584a9000
+      58aa1001f82f8800901700900080000012deff1fd80f90009010008000800000
+      e4623c022a809302ea07e0026203140062818501d80f900228366000e8046000
+      640200022a140002287d000300400000788014022a36bb026a05e00262031400
+      62818101da1f100228ec71026807600258a304032a32d6026a06e00262031400
+      6281810158a30002e6823c0228e80303006000002a52dc026a06e00262031400
+      62818101e622bc0158a30402004000005208800762030c0000800000e622bc01
+      e4423c02e462bc0200600000520880072a0a61006a0560006203000000800000
+      52f8ff07f622bc0112c2ff1fd80f9000e622bc01006000005208800762030c80
+      008000002ad44e00ea056000620300000080000052f8ff07f622bc01f4423c02
+      f462bc022ab0f902ea06e002620314006281850128127500e8c0080066028000
+      e442bc0074420002004000007662800074228000e622bc01e4423c02e462bc02
+      00600000520880072af25e006a056000620300000080000052f8ff07f622bc01
+      f4423c02f462bc022ab0f902ea06e002620314006281860128127500e8c00800
+      646200016442800058a3800128fa80020020000074628001f8808400f82b9400
+      58a30081100400b064220002006000002af2de026a05e0026203140062818801
+      e622bc01e4423c02e462bc0200600000520880072a0e65006a05600062030000
+      008000006e5200006e57800028c86f00e8046000640280002804000100400000
+      fa0f040058a30021984f0401100900b028100001984f040158a300002a400401
+      00200000100900a00080000028080001984f040158a304002a40010100200000
+      100500a00080000028730000f88a80002a485d006a0560002ac05d806a056080
+      62030000008000002812f500e8c088006482040100600000785f080158a300a2
+      62030ca00080000052f8ff07f622bc012812f500e8c088002a906c00ea046000
+      64820401e6028000f40200002870000200200000f85f080174820401f642bc00
+      2a2cdf026a05e00262031400628184012a906c00ea046000e642bc00e622bc01
+      5aa300017e5a000158a3040200000000f60280005208800762030c0000800000
+      5455524e204f5220544150004d49444920434c4f434b00000000000000000000
+  # MS-50G 3.10: the rest of the handlers, at the same L2 address
+  - model: ms50g-3.10
+    addr: 0x1181FF20
+    source: asm/tempo_hold/hold2.S
+    data: >-
+      12030000008000009208000000800000120e00000080000028127500e8c00800
+      640280000060000058a3008262030c80008000002a2c5f006a05600062030000
+      0080000028127500e8c00800646280000060000058a3008262030c8000800000
+      2afa4300ea056000620300000080000028127500e8c008006482800028200001
+      f880080158a38401e04c8c0100000000782f0c01982f8ca0748280a058a300a2
+      62030ca028240000f88a80002a1a62006a0560002aba62806a05608000000000
+      6203000000800000000000000000000000000000000000000000000000000000
+  # MS-50G 3.10: middle knob leaves the tuner, at the same L2 address
+  - model: ms50g-3.10
+    addr: 0x1181E7C0
+    source: asm/tempo_hold/tuner_exit.S
+    data: >-
+      6e520000006000005a600300da2b00002a58e4026a05e002281000322a58e532
+      6a05e03262031400008000000000000000000000000000000000000000000000
+  # MS-50G 3.10: tempo knob speed-up, at the same DDR address (above the image end 0xC00F1958)
+  - model: ms50g-3.10
+    addr: 0xC00F2700
+    source: asm/tempo_hold/knob_accel.S
+    data: >-
+      52f8ff07f622bc01f4423c0228126800e80460006402800028500000d80f1001
+      00400000782a800058a380b010140090008000002ab0f902ea06e00262031400
+      6281810128127500e8c0080064c28000e6423c0274c2000200400000f8800402
+      5a0310022a30dd02ea06e0026203140062818501280a0000f88a8000100c0090
+      e442bc02a80a0000f80010022869000300200000008814020040000000881802
+      2a4b0002002000002a30dd02ea06e0026203140062818601d80f9000f442bc80
       e622bc01e4423c02006000005208800762030c00008000000000000000000000

@@ -1,4 +1,5 @@
-; Middle knob press in the tuner leaves it (v0.6), MS-70CDR 2.10 OS.
+; Middle knob press in the tuner leaves it (v0.6), MS-70CDR 2.10 OS (MS-50G 3.10
+; with BUILD_MS50G_3_10: stock 0xC00AC8B0, 0xC00ACAB0).
 ;
 ; The key loop's call for event 65 (middle knob release, stock 0xC00AC790:
 ; opens the patch list in play mode, nothing in the tuner) comes here via
@@ -7,9 +8,15 @@
 ; the tuner. Everything else goes to the stock handler. Loaded in the free
 ; 64 bytes between the clock variables and poll.S.
 
+        .ifdef  BUILD_MS50G_3_10            ; MS-50G 3.10 OS (docs/dev/ms70cdr-addresses.md, tempo-hold)
+        .equ    MODE, 328
+        .equ    STOCK_MIDDLE, 0xC00AC8B0
+        .equ    FOOT_PRESS, 0xC00ACAB0
+        .else
         .equ    MODE, 320                   ; B14 offset
         .equ    STOCK_MIDDLE, 0xC00AC790
         .equ    FOOT_PRESS, 0xC00AC990
+        .endif
 
         .text
         .nocmp
