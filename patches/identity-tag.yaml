@@ -5,7 +5,9 @@
 # With this patch the last 4 bytes read "M201" (MIDISTOMP 2.0.1). Tested 2026-11-06 on Luca's
 # MS-70CDR: reply reads M201, Effect Manager still works.
 # MS-50G 3.10: the same copy, from 0xC00ED1E8 ("3.10", returned by 0xC00AD538, which the
-# identity reply builder 0xC00AD884 calls; 4 callers, as on the MS-70CDR). Not run on a pedal yet.
+# identity reply builder 0xC00AD884 calls; 4 callers, as on the MS-70CDR). The stock VERSION screen
+# (0xC00A848C) and a second "SYSTEM : %s" screen (0xC00B996C) print it too, so they read "SYSTEM : G204";
+# the MS-70CDR release hides this behind diag, the MS-50G build has no diag. Not run on a pedal yet.
 name: identity-tag
 description: identity reply version bytes "2.10" -> "M201"
 builds: [ms70cdr-2.10, ms50g-3.10]
