@@ -359,14 +359,14 @@ def test_m2_build_does_not_overlap():
     assert BASE + len(_data(SEC)) <= 0xC0106DC0                     # inside the MOD code area (R50_COPY, R50, looper above)
 
 
-def _spans(names, build="ms70cdr-2.10"):
+def _spans(names):
     for p in names:
         patch = patcher.load(ROOT / "patches" / f"{p}.yaml")
         for s in patch.get("section", []):
-            if s["model"] == build:
+            if s["model"] == "ms70cdr-2.10":                    # this build's OS only
                 yield s["addr"], s["addr"] + len(_data(s)), p
         for w in patch.get("write", []):
-            if w["model"] == build:
+            if w["model"] == "ms70cdr-2.10":
                 yield w["addr"], w["addr"] + len(bytes.fromhex(w["data"])), p + " write"
 
 

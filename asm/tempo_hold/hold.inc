@@ -46,11 +46,6 @@
         .equ    STOCK_CURSOR_HOLD, 0xC00ABA90
         .equ    STOCK_TYPE_REL, 0xC00AC574
         .equ    STOCK_CURSOR_REL, 0xC00AC434
-        ; transport.inc carries only the MS-70CDR values of these; the MS-50G
-        ; ones (same map, midi-clock rows) until it has its own .ifdef
-        .equ    CLOCK_GETTICKS, 0xC00DF360
-        .equ    SET_SETTING, 0xC00CAC64
-        .equ    TEMPO_SETTING, 0xC00EE3D8
         .else
         .equ    MODE, 320                   ; B14 offset, 0 = play
         .equ    PENDING, 340                ; B14 offset, stock keys cancel it first
