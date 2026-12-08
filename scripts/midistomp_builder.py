@@ -47,8 +47,6 @@ OUT_NAME_MS50G_MAC = "MIDISTOMP MS-50G Updater.app"   # also the window title: Z
 # Only for the MS-50G's own OS: the MS-70CDR OS on a 50G or 60B would report "2.10" under that model, which no
 # stock pedal does, and an editor could take it for the wrong OS.
 REPORTS = [("midistomp", "MIDISTOMP version"), ("stock", "Zoom's stock version (3.10)")]   # first is the default
-REPORT_NOTES = {"midistomp": "Modwerk can tell MIDISTOMP is installed; sym.bios.is and ToneLib-Zoom refuse the pedal.",
-                "stock": "Every editor takes it as a stock MS-50G; no tool can tell MIDISTOMP is installed."}
 OUT_SUFFIX_STOCK = " (stock ID)"   # in the file name only, so the two builds can't be mixed up; the Mac title stays
 OUT_NAME = "MIDISTOMP V2.0 Updater.exe"
 OUT_NAME_MAC = "MIDISTOMP V2.0 Updater.app"
@@ -121,29 +119,34 @@ def ask_path() -> list[str]:
         return []
 
 
-def ask_choice(question: str, choices: list[tuple[str, str]], note: str | dict[str, str]) -> str | None:
-    """One question in a window, the first choice preselected; None if closed. note: one line under the choices,
-    or one per choice (shown for the selected one). Falls back to the typed question when no window can open."""
+def ask_choice(question: str, choices: list[tuple[str, str]], subtitle: str | None = None,
+               note: str | None = None) -> str | None:
+    """One question in a window, the first choice preselected; None if closed. subtitle: smaller text under the
+    question; note: a line under the choices. Falls back to the typed question when no window can open."""
     try:
         import tkinter as tk
         from tkinter import ttk
         root = tk.Tk()
     except Exception:  # no Tk in this build, or no display
-        return ask_choice_typed(question, choices)
+        return ask_choice_typed(question, choices, subtitle)
     root.title(f"{NAME} builder")
     root.resizable(False, False)
     choice, picked = tk.StringVar(value=choices[0][0]), []
     def next_():
         picked.append(choice.get())
         root.destroy()
-    ttk.Label(root, text=question).pack(padx=24, pady=(18, 8), anchor="w")
+    ttk.Label(root, text=question).pack(padx=24, pady=(18, 2 if subtitle else 8), anchor="w")
+    if subtitle:
+        from tkinter import font as tkfont
+        small = tkfont.nametofont("TkDefaultFont").copy()
+        size = small.cget("size")   # negative means pixels
+        small.configure(size=size - 2 if size > 0 else size + 2)
+        ttk.Label(root, text=subtitle, font=small, foreground="gray", wraplength=420,
+                  justify="left").pack(padx=24, pady=(0, 8), anchor="w")
     for key, name in choices:
         ttk.Radiobutton(root, text=name, value=key, variable=choice).pack(padx=36, pady=2, anchor="w")
-    hint = ttk.Label(root, foreground="gray", wraplength=420, justify="left")
-    hint.pack(padx=24, pady=(10, 0), anchor="w")
-    show = lambda *_: hint.configure(text=note if isinstance(note, str) else note[choice.get()])
-    choice.trace_add("write", show)
-    show()
+    if note:
+        ttk.Label(root, text=note, foreground="gray").pack(padx=24, pady=(10, 0), anchor="w")
     ttk.Button(root, text="Next", command=next_, default="active").pack(padx=24, pady=18, anchor="e")
     root.bind("<Return>", lambda e: next_())
     test_pick = os.environ.get("MIDISTOMP_TEST_PICK")   # CI: picks this choice (if offered) and presses Next, to test the frozen window
@@ -157,9 +160,9 @@ def ask_choice(question: str, choices: list[tuple[str, str]], note: str | dict[s
     return picked[0] if picked else None
 
 
-def ask_choice_typed(question: str, choices: list[tuple[str, str]]) -> str | None:
+def ask_choice_typed(question: str, choices: list[tuple[str, str]], subtitle: str | None = None) -> str | None:
     """The same question in the console: Enter keeps the first choice."""
-    print(f"\n{question}")
+    print(f"\n{question}" + (f"\n{subtitle}" if subtitle else ""))
     for i, (_, name) in enumerate(choices, 1):
         print(f"  {i}) {name}" + ("  (press Enter)" if i == 1 else ""))
     try:
@@ -176,10 +179,11 @@ def ask_choice_typed(question: str, choices: list[tuple[str, str]]) -> str | Non
 PEDAL_QUESTION = "Which pedal will you flash?"
 PEDAL_NOTE = "Sets the model the pedal reports to editors and Zoom's updaters."
 REPORT_QUESTION = "Which firmware version should the pedal report to editors?"
+REPORT_SUBTITLE = "Some editors such as sym.bios.is require a stock firmware number to function."
 
 
 def ask_pedal() -> str | None:
-    return ask_choice(PEDAL_QUESTION, PEDALS, PEDAL_NOTE)
+    return ask_choice(PEDAL_QUESTION, PEDALS, note=PEDAL_NOTE)
 
 
 def ask_pedal_typed() -> str | None:
@@ -187,11 +191,11 @@ def ask_pedal_typed() -> str | None:
 
 
 def ask_report() -> str | None:
-    return ask_choice(REPORT_QUESTION, REPORTS, REPORT_NOTES)
+    return ask_choice(REPORT_QUESTION, REPORTS, REPORT_SUBTITLE)
 
 
 def ask_report_typed() -> str | None:
-    return ask_choice_typed(REPORT_QUESTION, REPORTS)
+    return ask_choice_typed(REPORT_QUESTION, REPORTS, REPORT_SUBTITLE)
 
 
 def out_name(name: str, pedal: str) -> str:
