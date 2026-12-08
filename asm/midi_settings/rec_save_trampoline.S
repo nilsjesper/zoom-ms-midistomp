@@ -2,6 +2,7 @@
 ; Placed at 0xC00C6968: zero bytes after a function's return (bnop b3,5) at the
 ; end of a plain fetch packet, never a branch target. Called from
 ; the record 51 save (0xC00B8420); B3 still holds the return address. Clobbers B0 (caller-saved).
+; MS-50G 3.10: the same bytes at 0xC00C5D88 (the same kind of zero run), called from the record 51 save (0xC00B86E0).
         .text
         .global rec_save_trampoline
 rec_save_trampoline:
