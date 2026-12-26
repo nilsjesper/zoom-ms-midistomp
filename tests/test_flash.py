@@ -29,7 +29,7 @@ def test_updater_accepts_all_three_models():
     import os
     import pytest
     path = os.environ.get("MIDISTOMP_70CDR_UPDATER")
-    if not path:
+    if not path or not os.path.isfile(path):   # the Windows .exe; a Mac .app is a folder
         pytest.skip("no MS-70CDR updater")
     exe = bytearray(open(path, "rb").read())
     at = exe.find(flash.MODEL_LOOP_HEAD)

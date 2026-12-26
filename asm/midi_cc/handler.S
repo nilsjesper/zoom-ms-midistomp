@@ -1,4 +1,4 @@
-; MIDI CC -> effect on/off and knobs (issue #4), MS-70CDR 2.10 OS.
+; MIDI CC -> effect on/off and knobs (issue #4), MS-70CDR 2.10 OS (MS-50G 3.10 with BUILD_MS50G_3_10).
 ;
 ; Entered from the CC call site in Task_MIDI (via trampoline.S) with the
 ; arguments of the stock midi_channel_msg(type, channel, number, value):
@@ -21,6 +21,16 @@
 ; through a register.
 
         .equ    STEP, 0xC00F2020            ; step.S, then the stock midi_channel_msg
+        .ifdef  BUILD_MS50G_3_10            ; MS-50G 3.10 OS (docs/dev/ms70cdr-addresses.md, midi-cc)
+        .equ    FX_PARAM_DESC, 0xC00B07AC
+        .equ    FX_SET_PARAM, 0xC00BAEE0
+        .equ    SEM_PEND, 0xC00C7C60
+        .equ    SEM_POST, 0xC00D70C0
+        .equ    UI_REFRESH, 0xC00ACEA4
+        .equ    EVENT_POST, 0xC00CC680
+        .equ    SEM_HANDLE_OFS, 784
+        .equ    UI_EVENT_OFS, 676
+        .else
         .equ    FX_PARAM_DESC, 0xC00B056C   ; (slot, param) -> descriptor, max at +12
         .equ    FX_SET_PARAM, 0xC00BB600
         .equ    SEM_PEND, 0xC00C7EE0
@@ -29,6 +39,7 @@
         .equ    EVENT_POST, 0xC00CBF40
         .equ    SEM_HANDLE_OFS, 764          ; B14 offsets
         .equ    UI_EVENT_OFS, 656
+        .endif
         .equ    RECIP_127, 33818641     ; ceil(2^32 / 127)
 
 ; Far call: B5 = target, B3 = return label. Arguments must be set before.

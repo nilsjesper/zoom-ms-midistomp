@@ -1,3 +1,4 @@
+import os
 import pytest
 import importlib.util
 from pathlib import Path
@@ -16,14 +17,16 @@ def test_refuses_other_files(tmp_path):
 
 
 def test_patch_files_exist():
-    assert all((builder.ROOT / "patches" / f"{p}.yaml").exists() for p in builder.PATCHES)
+    assert all((builder.ROOT / "patches" / f"{p}.yaml").exists() for p in builder.PATCHES + builder.PATCHES_MS50G)
 
 
-def test_release_sections_do_not_overlap():
+@pytest.mark.parametrize("build, patches", [("ms70cdr-2.10", builder.PATCHES), ("ms50g-3.10", builder.PATCHES_MS50G)])
+def test_release_sections_do_not_overlap(build, patches):
     from zoomms import patcher
     spans = sorted((s["addr"], s["addr"] + len(bytes.fromhex("".join(s["data"].split()))), p)
-                   for p in builder.PATCHES
-                   for s in patcher.load(builder.ROOT / "patches" / f"{p}.yaml").get("section", []))
+                   for p in patches
+                   for s in patcher.load(builder.ROOT / "patches" / f"{p}.yaml").get("section", [])
+                   if s["model"] == build)
     for (_, end, a), (start, _, b) in zip(spans, spans[1:]):
         assert end <= start, f"{a} and {b} overlap at 0x{start:08X}"
 
@@ -92,3 +95,26 @@ def test_set_pedal_writes_only_the_model_byte():
     assert cli._set_pedal(stock, stock[:5] + b"x" + stock[6:], "ms60b")[:6] == stock[:5] + b"x"   # keeps patch changes
     with pytest.raises(ValueError):
         cli._set_pedal(bytes(0x3000), None, "ms50g")   # byte isn't a model id: wrong file or offset
+
+
+def test_ms50g_tag_differs_from_the_ms70cdr_builds():
+    # An MS-50G running the MS-70CDR build (--pedal ms50g) reports 0x58 and M2xx too.
+    assert builder.identity_tag("MIDISTOMP V2.0.4.2", letter=builder.TAG_LETTER_MS50G) == "G204"
+    assert builder.identity_tag("MIDISTOMP V2.0.4.2") == "M204"
+
+
+def test_ms50g_patches_are_written_for_the_ms50g_os():
+    from zoomms import patcher
+    for p in builder.PATCHES_MS50G:
+        patch = patcher.load(builder.ROOT / "patches" / f"{p}.yaml")
+        assert "ms50g-3.10" in patch.get("builds", ["ms50g-3.10"]), p
+        assert any(e["model"] == "ms50g-3.10" for kind in ("write", "section") for e in patch.get(kind, [])), p
+
+
+@pytest.mark.skipif(not os.environ.get("MIDISTOMP_50G_MAC_APP"), reason="set MIDISTOMP_50G_MAC_APP to Zoom's MS-50G v3.10 Mac updater")
+def test_ms50g_build_applies_every_patch(tmp_path, capsys):
+    out = tmp_path / builder.OUT_NAME_MS50G_MAC
+    assert builder.build(Path(os.environ["MIDISTOMP_50G_MAC_APP"]), out, mac=True, os_build="ms50g-3.10") == 0
+    log = capsys.readouterr().out
+    assert "Preset.bin bytes changed: 0" in log   # the model byte stays the MS-50G's own
+    assert (out / "Contents" / "Resources" / "Main.bin").exists()

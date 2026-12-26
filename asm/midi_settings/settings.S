@@ -1,5 +1,5 @@
 ; MIDI SETTINGS menu, MIDI channel, PC start, tempo lock (issue #26, v0.5),
-; MS-70CDR 2.10 OS.
+; MS-70CDR 2.10 OS (MS-50G 3.10 with BUILD_MS50G_3_10).
 ;
 ; Menu (left knob press) gets a fifth entry, MIDI SETTINGS, between SETTINGS
 ; and the version entry, and scrolls like the SETTINGS list:
@@ -58,6 +58,55 @@
         .equ    V_BOOT, 32                  ; rounds left before the lock acts
         .equ    V_HOLDM, 36                 ; HOLD FOR is MOMENTARY (v0.6)
 
+        .ifdef  BUILD_MS50G_3_10            ; MS-50G 3.10 OS (docs/dev/ms70cdr-addresses.md, midi-settings)
+        .equ    SET_SCREEN, 0xC00A75E0
+        .equ    LIST_INDEX, 0xC00A7040
+        .equ    LIST_SCROLL, 0xC00A72D4
+        .equ    STOCK_MENU_KEYS, 0xC00A79B4
+        .equ    STOCK_LIST_KEYS, 0xC00A7904
+        .equ    KEY_DONE, 0xC00A840C
+        .equ    DRAW_DONE, 0xC00A9468
+        .equ    DRAW_TITLE, 0xC00A7378
+        .equ    DRAW_TEXT, 0xC009FCE0
+        .equ    DRAW_ICON, 0xC009F9B0
+        .equ    DRAW_BOX, 0xC00A0144
+        .equ    HILITE, 0xC00A73A4
+        .equ    SCROLLBAR, 0xC00A88CC
+        .equ    DRAW_ARROWS, 0xC00A7400
+        .equ    SOFTKEY, 0xC009F8F0
+        .equ    BATTERY_LEVEL, 0xC00D7820
+        .equ    BATTERY_ICONS, 0xC00EEFB8
+        .equ    STR_MENU, 0xC00E958C
+        .equ    STR_SETTINGS, 0xC00E94A4
+        .equ    STR_ENTER, 0xC00E9591
+        .equ    STR_EXIT, 0xC00E9597
+        .equ    STR_BLANK, 0xC00E959C
+        .equ    OFF_ON, 0xC00ED238
+        .equ    SETTINGS_WORDS, 0xC009D8F8
+        .equ    SAVE_SETTINGS, 0xC00B9D04
+        .equ    CLAMP, 0xC00A766C
+        .equ    PACK, 0xC00D3C6C
+        .equ    UNPACK, 0xC00D3B80
+        .equ    REC_SAVE, 0xC00B4C94
+        .equ    REC_LOAD, 0xC00B4D4C
+        .equ    SAVE_LAST_PATCH, 0xC00B86D0
+        .equ    CUR_PATCH, 332
+        .equ    CC_HANDLER, 0xC00F2800
+        .equ    STOCK_CHANNEL_MSG, 0xC00AE0F8
+        .equ    LIST_ROW, 368
+        .equ    LIST_TOP, 372
+        .equ    STR_DELETE_UNIT, 0xC00E9484
+        .equ    STR_EFFECT_CHAIN, 0xC00E9497
+        .equ    STR_VERSION, 0xC00E94AD
+        .equ    STR_BYPASS_MUTE, 0xC00E94C8
+        .equ    STR_POWER, 0xC00E94DA
+        .equ    STR_AUTO_SAVE, 0xC00E94EB
+        .equ    STR_BATTERY_TYPE, 0xC00E94F5
+        .equ    STR_BACKLIGHT, 0xC00E9502
+        .equ    STR_CONTRAST, 0xC00E9510
+        .equ    STR_TUNER, 0xC00E953F
+        .equ    STR_TEMPO, 0xC00EB13F
+        .else
         .equ    SET_SCREEN, 0xC00A75E0      ; (screen, row)
         .equ    LIST_INDEX, 0xC00A7040      ; -> row + top of the list
         .equ    LIST_SCROLL, 0xC00A72D4     ; (delta, rows)
@@ -92,6 +141,20 @@
         .equ    CUR_PATCH, 324              ; B14 offset
         .equ    CC_HANDLER, 0xC00F2800
         .equ    STOCK_CHANNEL_MSG, 0xC00ADF20
+        .equ    LIST_ROW, 356               ; B14 offset, highlighted screen row
+        .equ    LIST_TOP, 360               ; B14 offset, list scroll top
+        .equ    STR_DELETE_UNIT, 0xC00E8FE4 ; menu and SETTINGS row names
+        .equ    STR_EFFECT_CHAIN, 0xC00E8FF7
+        .equ    STR_VERSION, 0xC00E900D
+        .equ    STR_BYPASS_MUTE, 0xC00E9028
+        .equ    STR_POWER, 0xC00E903A
+        .equ    STR_AUTO_SAVE, 0xC00E904B
+        .equ    STR_BATTERY_TYPE, 0xC00E9055
+        .equ    STR_BACKLIGHT, 0xC00E9062
+        .equ    STR_CONTRAST, 0xC00E9070
+        .equ    STR_TUNER, 0xC00E909F
+        .equ    STR_TEMPO, 0xC00EB0DC       ; the tap screen title
+        .endif
         .equ    EV_ENTER, 34
         .equ    EV_EXIT, 65
         .equ    EV_TURN, 160
@@ -209,16 +272,16 @@ items:
         ITEMDEF s_hold, HOLD_WORD, hold_names, 0, 0, 0, 3, SCREEN_LIST, 0
 
 menu_names:     ; stock entries, ours before the version entry
-        .word   0xC00E8FE4, 0xC00E8FF7, 0xC00E9004, s_midi, 0xC00E900D
+        .word   STR_DELETE_UNIT, STR_EFFECT_CHAIN, STR_SETTINGS, s_midi, STR_VERSION
 settings_names: ; stock rows but our HOLD FOR, then ours
-        .word   s_hold, 0xC00E9028, 0xC00E903A, 0xC00E904B
-        .word   0xC00E9055, 0xC00E9062, 0xC00E9070, s_tlock
+        .word   s_hold, STR_BYPASS_MUTE, STR_POWER, STR_AUTO_SAVE
+        .word   STR_BATTERY_TYPE, STR_BACKLIGHT, STR_CONTRAST, s_tlock
 midi_names:
         .word   s_clock, s_transport, s_pc, s_pcstart, s_cc, s_channel
 zero_one:
         .word   s_0, s_1
 hold_names:     ; stock "TUNER", "TEMPO" (the tap screen title), ours
-        .word   0xC00E909F, 0xC00EB0DC, s_moment
+        .word   STR_TUNER, STR_TEMPO, s_moment
 channels:
         .word   s_omni, s_1, s_2, s_3, s_4, s_5, s_6, s_7, s_8
         .word   s_9, s_10, s_11, s_12, s_13, s_14, s_15, s_16
@@ -267,7 +330,7 @@ s_16:           .string "16"
 
 ; draw_list(A4 title, B4 names, A6 rows, B6 icons or 0, A8 icon stride,
 ; B8 left softkey): a list screen as the stock SETTINGS draw (0xC00A88A4)
-; does it. Four rows from the top (B14+360), icons at x 1 and text at x 12,
+; does it. Four rows from the top (B14+LIST_TOP), icons at x 1 and text at x 12,
 ; or text at x 1 without icons; scrollbar and narrow highlight past 4 rows.
 draw_list:
         addk    .S2     -48, b15
@@ -286,7 +349,7 @@ draw_list:
         mv      .L1     a8, a13             ; icon stride
         mv      .L1X    b8, a14             ; left softkey
         FARCALL DRAW_TITLE
-        ldw     .D2T2   *+b14(360), b11     ; top
+        ldw     .D2T2   *+b14(LIST_TOP), b11 ; top
         mvk     .L2     0, b10              ; screen row
         nop     4
 dl_row:
@@ -334,7 +397,7 @@ dl_rows_done:
         cmplt   .L1     a0, a11, a1         ; scrollbar if more than 4 rows
         stw     .D2T1   a1, *+b15(40)
         mv      .L2X    a1, b4
-        ldw     .D2T1   *+b14(356), a4      ; highlighted screen row
+        ldw     .D2T1   *+b14(LIST_ROW), a4 ; highlighted screen row
         nop     4
         FARCALL HILITE
         ldw     .D2T1   *+b15(40), a1
@@ -676,8 +739,8 @@ ok_turn:        ; value = clamp(value + turn), like the stock OFF/ON screens
         mvk     .L1     0, a7               ; top
   [a2]  mvk     .L1     3, a6
   [a2]  add     .L1     -3, a11, a7
-        stw     .D2T1   a6, *+b14(356)
-        stw     .D2T1   a7, *+b14(360)
+        stw     .D2T1   a6, *+b14(LIST_ROW)
+        stw     .D2T1   a7, *+b14(LIST_TOP)
         mv      .L2X    a11, b4
         mv      .L1     a10, a4
         FARCALL set_value
@@ -851,7 +914,7 @@ rl_ret:
         RET16
 
 ; Record 51 save (A4 = 51, B4 = buffer with the patch number, B3 = return
-; into 0xC00B8410): add the MIDI word, then the stock save.
+; into SAVE_LAST_PATCH): add the MIDI word, then the stock save.
 rec_save:
         ldw     .D2T1   *b4, a0
         mvkl    .S1     MIDI_FLAGS, a5
