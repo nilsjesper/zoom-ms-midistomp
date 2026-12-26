@@ -19,13 +19,19 @@ folder, which is outside this repository: change both together.
 import os, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
-IDENTITIES = {"G204": "MIDISTOMP tag", "3.10": "stock version, a --report stock build"}   # midistomp_builder.py REPORTS
 EMU = Path(os.environ.get("EMU", Path.home() / ".local/share/zoom-ms-emulator/build/c6xboot"))
 EMU_TIMEOUT_S = 600
 Z = "F0 52 00 58"
 MAC_PARTS = {"Main.bin": "129_main_OS.bin", "Preset.bin": "133_data_133.bin", "boot.bin": "136_bootloader.bin",
              "FS.bin": "137_file_system.bin"}
 ACCEPTS = "the updater .app, the updater .exe, or a folder holding " + ", ".join(MAC_PARTS.values())
+
+
+def identity(version):
+    """What a version reply means (midistomp_builder.py REPORTS); None for one the MS-50G build never gives."""
+    if version == "3.10":
+        return "stock version, a --report stock build"
+    return "MIDISTOMP tag" if re.fullmatch(r"G\d{3}", version or "") else None
 
 
 def parts(source: Path, into: Path):
@@ -151,8 +157,8 @@ def main():
 
     m = reply("identity", lambda m: m[:5] == [0xF0, 0x7E, 0x00, 0x06, 0x02])
     version = bytes(m[-5:-1]).decode("ascii", "replace") if m else None
-    report(bool(m) and m[6] == 0x58 and version in IDENTITIES, "identity",
-           f"model {m[6]:#04x}, version {version!r} ({IDENTITIES.get(version, 'unknown')})" if m else "no reply")
+    report(bool(m) and m[6] == 0x58 and identity(version) is not None, "identity",
+           f"model {m[6]:#04x}, version {version!r} ({identity(version) or 'unknown'})" if m else "no reply")
     start, off, on, low, high = (patch(x) for x in ("start", "cc14_off", "cc14_on", "cc15_low", "cc15_high"))
     if not start:
         report(False, "edit buffer read in editor mode", "no reply to 29")
